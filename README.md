@@ -30,7 +30,7 @@ It's built for a few people sharing one server. Sign-in is [authentik](https://g
 
 One ASP.NET Core process and one SQLite file. A sync loop copies each person's library from Readwise every five minutes, and webhooks can bring that forward. Text goes into two FTS5 indexes. A small embedding model ([bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)) runs in the same process on the CPU, so no document or query goes to an outside search or embedding service. Results from both are merged by rank.
 
-Every request to `/mcp` needs an authentik token with the right signature, issuer, audience, scope and group. Readwise tokens are encrypted in the database. Logs never hold document text or searches.
+Every request to `/mcp` needs an authentik token with the right signature, issuer, audience, scope and group. Readwise tokens are encrypted in the database. Logs never hold document text or titles. They hold a person's searches only if the deployment names that person in `search.alwaysLog`, or for an hour after they turn on debug mode in settings.
 
 ## Deploy it
 
@@ -66,6 +66,8 @@ To judge a ranking change, score it against real questions. They describe what s
 ```bash
 kubectl exec -i -n readsmart deploy/readsmart -- dotnet Readsmart.dll eval < eval/questions.json
 ```
+
+Add `--exact 2` to compare the current ranking with an exact-words boost of 2, and `--sample 200` to also try hundreds of searches made up from the library itself. A change should find more without losing what already worked, and take no longer.
 
 ```json
 [{ "ask": "that essay about lighthouses", "expect": ["part of its title"], "vague": true, "top": 3 }]

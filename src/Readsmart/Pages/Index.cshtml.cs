@@ -7,7 +7,7 @@ using Readsmart.Web;
 namespace Readsmart.Pages;
 
 /// <summary>The list in the middle: search results, or the newest documents when nothing is typed.</summary>
-public sealed record ResultList(string Query, string Location, string Tag, IReadOnlyList<SearchHit> Hits, int Total, int? NextOffset, IndexState State, IReadOnlyList<LocationCount> Elsewhere)
+public sealed record ResultList(string Query, string Location, string Tag, IReadOnlyList<SearchHit> Hits, int Total, int? NextOffset, IndexState State, IReadOnlyList<LocationCount> Elsewhere, TimeSpan? Took = null)
 {
     public bool IsSearch => Query.Length > 0;
 
@@ -27,7 +27,7 @@ public sealed record ResultList(string Query, string Location, string Tag, IRead
     }
 }
 
-public sealed class IndexModel(PageUser me, SearchService search, LibraryStore library, IndexStatus status) : PageModel
+public sealed class IndexModel(PageUser me, SearchService search, LibraryStore library, IndexStatus status, SearchLog searches) : PageModel
 {
     private const int PageSize = 25;
 
@@ -58,8 +58,10 @@ public sealed class IndexModel(PageUser me, SearchService search, LibraryStore l
 
         if (query.Length > 0)
         {
-            var found = search.Search(user.Id, new SearchRequest { Query = query, Filter = filter, Offset = offset, Limit = PageSize, Snippets = 1 });
-            Results = new ResultList(query, location, Tag ?? "", found.Hits, found.Total, found.NextOffset, state, found.Elsewhere);
+            var request = new SearchRequest { Query = query, Filter = filter, Offset = offset, Limit = PageSize, Snippets = 1 };
+            var found = search.Search(user.Id, request);
+            searches.Record(user, "page", request, found);
+            Results = new ResultList(query, location, Tag ?? "", found.Hits, found.Total, found.NextOffset, state, found.Elsewhere, found.Timing.Total);
         }
         else
         {

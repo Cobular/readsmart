@@ -128,6 +128,9 @@ public sealed class VectorIndex : IPassageObserver
 
     public void Cleared(string userId) => _users.TryRemove(userId, out _);
 
+    /// <summary>Reads someone's vectors in now, so their first search doesn't have to.</summary>
+    public void Load(string userId) => Loaded(userId);
+
     private UserVectors Loaded(string userId)
     {
         var set = _users.GetOrAdd(userId, _ => new UserVectors());

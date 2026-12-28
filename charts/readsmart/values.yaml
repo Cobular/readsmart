@@ -47,6 +47,15 @@ embedding:
   # false embeds titles, summaries and highlights only, for nodes too slow for full text.
   fullText: true
 
+search:
+  # Names of people whose searches are always written to the log: the words, the timing and
+  # the IDs of what came up. Anyone else's are logged only for an hour after they turn on
+  # debug mode in settings. Ask first.
+  alwaysLog: []
+  # Extra weight for documents holding the query's words together and in order. 0 is off.
+  # Compare with `eval --exact` first.
+  exactBoost: 0
+
 extraEnv: []
 
 # The database: accounts, tokens (encrypted), and an index that can be rebuilt from Readwise.

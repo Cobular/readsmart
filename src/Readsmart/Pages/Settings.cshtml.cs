@@ -12,7 +12,7 @@ namespace Readsmart.Pages;
 
 public sealed class SettingsModel(
     PageUser me, UserStore users, LibraryStore library, IndexStatus status, SyncWorker sync, ReadwiseClient readwise,
-    ReadsmartOptions options, IAuthorizationService authorization) : PageModel
+    SearchLog searches, ReadsmartOptions options, IAuthorizationService authorization) : PageModel
 {
     public UserAccount Account { get; private set; } = null!;
     public IndexState State { get; private set; } = null!;
@@ -21,6 +21,9 @@ public sealed class SettingsModel(
     public string MyId => me.Id;
     public string McpUrl => $"{options.PublicUrl}/mcp";
     public string? WebhookUrl => Account.WebhookKey is { } key ? $"{options.PublicUrl}/webhooks/{key}" : null;
+
+    public bool AlwaysLogged => searches.Always(Account);
+    public DateTimeOffset? DebugUntil => searches.DebugUntil(me.Id);
 
     [TempData] public string? Message { get; set; }
     [TempData] public string? TokenError { get; set; }
@@ -92,6 +95,14 @@ public sealed class SettingsModel(
     {
         await users.RotateWebhookAsync(me.Id);
         Message = "New webhook address made. The old one has stopped working, so update it in Readwise.";
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostDebug(bool on)
+    {
+        if (on) searches.StartDebug(me.Id);
+        else searches.StopDebug(me.Id);
+        Message = on ? "Debug mode is on for an hour. Your searches are being logged." : "Debug mode is off. Your searches are no longer logged.";
         return RedirectToPage();
     }
 

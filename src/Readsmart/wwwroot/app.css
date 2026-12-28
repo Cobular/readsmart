@@ -76,7 +76,12 @@ input::placeholder { color: var(--text-3); }
 .clear:hover { background: var(--button); color: var(--text); }
 [role=search] input:placeholder-shown ~ .clear { display: none; }
 .scope { padding: 14px 32px 4px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.fresh::before { content: " · "; }
+.fresh::before, .took::before { content: " · "; }
+#results { transition: opacity .15s; }
+.searching #results { opacity: .45; }
+#searching { position: absolute; right: 36px; top: 8px; font-size: 12px; color: var(--text-2); background: var(--bg); padding-left: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
+#searching:empty { display: none; }
+#searching[data-seconds]::after { content: " " attr(data-seconds) " s" / ""; }
 #results { transition: opacity .12s; }
 #results.htmx-request, .htmx-request > #results { opacity: .5; }
 
@@ -167,6 +172,7 @@ td:last-child { text-align: right; padding-right: 0; }
   [role=search] input { padding-right: 40px; }
   [role=search] kbd { display: none; }
   .clear { right: 0; top: 0; width: 40px; height: 40px; }
+  #searching { right: 40px; top: 10px; }
   .notice, .scope { padding-left: 16px; padding-right: 16px; }
   .row { grid-template-columns: 48px minmax(0, 1fr); gap: 0 12px; padding: 14px 16px 14px 13px; }
   .thumb { width: 48px; height: 48px; }

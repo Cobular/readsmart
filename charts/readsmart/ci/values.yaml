@@ -13,3 +13,6 @@ discovery:
   host: auth.example.test
   jwksUri: https://auth.example.test/application/o/claude/jwks/
   scopes: [readsmart, offline_access]
+search:
+  alwaysLog: [Ada]
+  exactBoost: 1.5

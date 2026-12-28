@@ -56,9 +56,18 @@ public sealed partial class PageTests : IAsyncLifetime
     public async Task The_token_is_encrypted_on_disk()
     {
         await ConnectedAsync();
-        var bytes = Directory.EnumerateFiles(_app.Data, "readsmart.db*").SelectMany(File.ReadAllBytes).ToArray();
+        var bytes = Directory.EnumerateFiles(_app.Data, "readsmart.db*").SelectMany(ReadLive).ToArray();
         Assert.True(bytes.Length > 1000);
         Assert.Equal(-1, bytes.AsSpan().IndexOf("ada-token"u8));
+    }
+
+    /// <summary>File.ReadAllBytes asks for a lock, which fails if SQLite is writing just then.</summary>
+    private static byte[] ReadLive(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        return copy.ToArray();
     }
 
     [Fact]

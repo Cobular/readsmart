@@ -33,6 +33,28 @@ public sealed class Database : IDisposable
         Schema.Migrate(connection);
     }
 
+    /// <summary>
+    /// Reads the file straight through, which leaves it in the system's cache. SQLite reads a
+    /// page at a time, and on network storage a cold index that way takes over a minute.
+    /// </summary>
+    /// <remarks>
+    /// Only before anything in this process opens the database. Closing any handle to the file
+    /// drops SQLite's locks on it, and another process, such as <c>eval</c>, could then clear
+    /// away a log that is still in use.
+    /// </remarks>
+    public static long ReadAhead(string path)
+    {
+        var total = 0L;
+        var buffer = new byte[1 << 20];
+        foreach (var file in new[] { path, path + "-wal" }.Where(File.Exists))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+            while (stream.Read(buffer) is var read and > 0) total += read;
+        }
+
+        return total;
+    }
+
     public SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connectionString);
