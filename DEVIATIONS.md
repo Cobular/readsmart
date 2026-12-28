@@ -17,6 +17,12 @@ Where the build differs from the spec, or goes past it. None of the spec's fixed
 - **What happened:** Readwise makes the secret, sends it inside the request body rather than signing the request, and wants the endpoint tested before the webhook, and so the secret, exists.
 - **Chosen:** the unguessable address always applies. The secret is checked too, once it's saved. A webhook can only start a sync.
 
+### Telemetry in the embedding library
+
+- **Spec:** what people read stays on the server, with no outside embedding service.
+- **What happened:** ONNX Runtime 1.32 sends usage events to Microsoft by default, and version 0.1.0 shipped with that on. Its privacy notes describe trace events and say custom model metadata isn't uploaded. They don't list every field.
+- **Chosen:** the image sets `ORT_DISABLE_TELEMETRY=1`, which stops the uploader from being created. The smoke test fails if telemetry comes back. Runs outside the image need the variable set by hand.
+
 ## Choices the spec left open
 
 - **Auto-merge:** GitHub's built-in auto-merge for every Dependabot PR, following the pending suggestion in the spec rather than the older text (majors waiting 48 hours, a `hold` label). Close a PR to stop it.
