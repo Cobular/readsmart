@@ -1,0 +1,32 @@
+@model IndexState
+@{
+  var embedding = Model.Embedding;
+  var importing = Model.User.Backfill != BackfillState.Done;
+  var working = importing || (embedding.Enabled && !embedding.Complete);
+}
+@if (working || Model.Warning is not null)
+{
+  <div id="progress" class="notice" role="status" hx-get="@(working ? "/?handler=Progress" : null)" hx-trigger="@(working ? "every 10s" : null)" hx-swap="outerHTML">
+    @if (Model.User.TokenState == TokenState.Rejected)
+    {
+      <span>Readwise no longer accepts your token, so this list is out of date. <a href="/settings">Save a new one</a></span>
+    }
+    else if (importing)
+    {
+      <span>@(Readsmart.Mcp.ReadTools.Import(Model) ?? "Waiting to import your library.") You can search what's here already.</span>
+    }
+    else if (working)
+    {
+      <span>Semantic matches may be missing: @embedding.Percent% done@(embedding.Remaining is { } left ? $", {IndexState.Duration(left)} left" : "").</span>
+      <span class="bar" role="progressbar" aria-valuenow="@embedding.Percent" aria-valuemin="0" aria-valuemax="100" aria-label="Embedding progress"><i class="@Display.Width(embedding.Percent / 100.0)"></i></span>
+    }
+    else
+    {
+      <span>@Model.Warning</span>
+    }
+  </div>
+}
+else
+{
+  <div id="progress" hidden></div>
+}

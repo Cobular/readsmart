@@ -1,0 +1,51 @@
+@model ResultList
+<section id="results" aria-label="Results">
+  <p class="scope">
+    @{ var scope = Locations.Describe(Model.Location.Length > 0 ? [Model.Location] : []); }
+    @if (Model.IsSearch)
+    {
+      <text>@(Model.Total == 200 ? "Top 200" : Model.Total.ToString("N0")) @(Model.Total == 1 ? "match" : "matches") in @scope</text>
+    }
+    else
+    {
+      <text>@Model.Total.ToString("N0") in @scope, newest first</text>
+    }
+    @if (Model.Tag.Length > 0)
+    {
+      <text>, tagged @Model.Tag</text>
+    }
+    <span class="fresh">@Model.State.Freshness</span>
+  </p>
+  @if (Model.Hits.Count > 0)
+  {
+    <ol id="rows">
+      <partial name="_Rows" model="Model" />
+    </ol>
+  }
+  else
+  {
+    <div class="empty">
+      @if (Model.Elsewhere.Count > 0)
+      {
+        <h2>No match in @scope@(Model.Tag.Length > 0 ? $" tagged {Model.Tag}" : "")</h2>
+        <p>
+          Near matches elsewhere:
+          @foreach (var place in Model.Elsewhere)
+          {
+            <a href="@Model.Url(location: place.Location, tag: "")">@place.Documents in @Locations.Label(place.Location)</a>
+          }
+        </p>
+      }
+      else if (Model.IsSearch)
+      {
+        <h2>No matches</h2>
+        <p>Try other words, or describe what it was about.</p>
+      }
+      else
+      {
+        <h2>Nothing here yet</h2>
+        <p>Documents show up a few minutes after you save them in Reader.</p>
+      }
+    </div>
+  }
+</section>

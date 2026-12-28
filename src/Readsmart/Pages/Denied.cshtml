@@ -1,0 +1,19 @@
+@page
+@{
+  ViewData["Title"] = "Sign in";
+  ViewData["Body"] = "settings";
+  var (heading, text) = (string?)Request.Query["reason"] switch
+  {
+    "signedout" => ("You're signed out", "Your Claude connection still works. Remove it in Claude if you want to end that too."),
+    "signin" => ("That sign-in didn't finish", "It may have timed out. Try again."),
+    "error" => ("Something went wrong", "It's been logged. Try again in a minute."),
+    _ => ("You don't have access", "Your account isn't in the group that can use Readsmart. Ask whoever runs it to add you, then sign in again."),
+  };
+}
+<main>
+  <section>
+    <h1>@heading</h1>
+    <p>@text</p>
+    <p><a class="button primary" href="/">@(Request.Query["reason"] == "error" ? "Back to search" : "Sign in")</a></p>
+  </section>
+</main>

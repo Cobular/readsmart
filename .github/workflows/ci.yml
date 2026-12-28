@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.nuget/packages
+            models
+          key: deps-${{ hashFiles('Directory.Packages.props', 'scripts/fetch-model.sh') }}
+      - run: scripts/fetch-model.sh
+      - run: dotnet build
+      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet test --no-build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: readsmart:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: scripts/smoke.sh readsmart:ci
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Helm comes with the runner.
+      - run: helm lint --strict charts/readsmart -f charts/readsmart/ci/values.yaml
+      - run: helm template readsmart charts/readsmart -f charts/readsmart/ci/values.yaml > /dev/null
+      - name: The chart refuses to install half-configured
+        run: |
+          ! helm template readsmart charts/readsmart > /dev/null 2>&1
+
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # The one name the branch rule requires, so jobs can change without touching it.
+  ci-ok:
+    if: always()
+    needs: [test, image, chart, dependencies]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          REVIEWED: ${{ needs.dependencies.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" != *failure* && "$RESULTS" != *cancelled* ]]
+          # Only a push to main may skip the dependency review.
+          [[ "$EVENT" != pull_request || "$REVIEWED" == success ]]
+          [[ "${{ needs.test.result }} ${{ needs.image.result }} ${{ needs.chart.result }}" == "success success success" ]]

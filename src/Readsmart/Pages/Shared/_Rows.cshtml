@@ -1,0 +1,54 @@
+@model ResultList
+@foreach (var hit in Model.Hits)
+{
+  var d = hit.Document;
+  <li class="row" tabindex="-1" data-reader="@d.Url" data-original="@d.SourceUrl"
+      hx-get="/document/@Uri.EscapeDataString(d.Id)?q=@Uri.EscapeDataString(Model.Query)" hx-target="#panel" hx-trigger="open-panel" hx-sync="#panel:replace">
+    <span class="thumb" aria-hidden="true">
+      <b>@Display.Initial(d)</b>
+      @if (d.ImageUrl is { } image && image.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
+      {
+        <img src="@image" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      }
+    </span>
+    <div class="body">
+      <a class="title" href="@d.Url" target="_blank" rel="noopener noreferrer">@Display.Title(d)</a>
+      <p class="text">
+        @if (hit.Snippets.Count > 0)
+        {
+          @Display.Marked(hit.Snippets[0])
+        }
+        else
+        {
+          @d.Summary
+        }
+      </p>
+      <p class="info">
+        @foreach (var part in Display.Byline(d))
+        {
+          <span>@part</span>
+        }
+        @if (d.HighlightCount > 0)
+        {
+          <span>@d.HighlightCount @(d.HighlightCount == 1 ? "highlight" : "highlights")</span>
+        }
+      </p>
+      @if (d.ReadingProgress > 0)
+      {
+        <span class="bar" role="progressbar" aria-valuenow="@Math.Round(d.ReadingProgress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Read"><i class="@Display.Width(d.ReadingProgress)"></i></span>
+      }
+    </div>
+    <div class="side">
+      <span>@Display.Date(d.SavedAt)</span>
+      <span class="where">@Locations.Label(d.Location)</span>
+      @if (hit.Match.Length > 0)
+      {
+        <span class="match">@Display.Match(hit.Match)</span>
+      }
+    </div>
+  </li>
+}
+@if (Model.NextOffset is { } next)
+{
+  <li class="more" hx-get="@Model.Url(offset: next)" hx-trigger="revealed" hx-swap="outerHTML"><a href="@Model.Url(offset: next)">More</a></li>
+}

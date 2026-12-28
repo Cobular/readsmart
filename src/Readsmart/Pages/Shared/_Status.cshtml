@@ -1,0 +1,38 @@
+@model IndexState
+@{
+  var e = Model.Embedding;
+  var live = Model.Syncing || Model.User.Backfill != BackfillState.Done || (e.Enabled && !e.Complete);
+}
+<div id="status" hx-get="/settings?handler=Status" hx-trigger="every @(live ? 5 : 30)s" hx-swap="outerHTML">
+  @if (Readsmart.Mcp.ReadTools.Import(Model) is { } import)
+  {
+    <p class="notice">@import</p>
+  }
+  <dl>
+    <dt>Documents</dt>
+    <dd>@Model.Documents.ToString("N0")@(Model.Locations.Count > 0 ? ": " + string.Join(", ", Model.Locations.Select(l => $"{Locations.Label(l.Location)} {l.Documents:N0}")) : "")</dd>
+    <dt>Last sync</dt>
+    <dd>@(Model.SyncAge is { } age ? IndexState.Ago(age) : "Not yet")@(Model.Syncing ? ", syncing now" : "")</dd>
+    <dt>Semantic search</dt>
+    <dd>
+      @if (!e.Enabled)
+      {
+        <text>Not available on this server</text>
+      }
+      else if (e.Complete)
+      {
+        <text>Ready</text>
+      }
+      else
+      {
+        <text>@e.Percent% done, @e.Done.ToString("N0") of @e.Total.ToString("N0") passages@(e.Remaining is { } left ? $", {IndexState.Duration(left)} left" : "")</text>
+        <span class="bar" role="progressbar" aria-valuenow="@e.Percent" aria-valuemin="0" aria-valuemax="100" aria-label="Embedding progress"><i class="@Display.Width(e.Percent / 100.0)"></i></span>
+      }
+    </dd>
+    @if (Model.User.LastError is { } error)
+    {
+      <dt>Last error</dt>
+      <dd class="error">@error</dd>
+    }
+  </dl>
+</div>

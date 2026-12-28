@@ -1,0 +1,46 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub's own auto-merge for every Dependabot PR, so each one merges once the
+# required checks pass. Close a PR to stop it.
+#
+# GitHub sometimes drops auto-merge when a sibling PR lands, so an hourly sweep turns it
+# back on.
+#
+# AUTOMERGE_TOKEN is a fine-grained token for this repo alone (Contents, Pull requests and
+# Workflows, read and write), saved as both an Actions and a Dependabot secret. GitHub's
+# built-in token can't merge workflow updates, and its merges don't start the Release
+# workflow, so without this secret nothing merges by itself.
+on:
+  pull_request:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  on-pr:
+    # The PR's author, not whoever pushed last: only Dependabot can open one as Dependabot.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+
+  sweep:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then echo "::warning::AUTOMERGE_TOKEN isn't set"; exit 0; fi
+          gh pr list -R "$REPO" --author "app/dependabot" --state open \
+            --json number,autoMergeRequest -q '.[] | select(.autoMergeRequest == null) | .number' |
+          while read -r n; do
+            gh pr merge -R "$REPO" --auto --squash "$n" || echo "::warning::couldn't turn on auto-merge for $n"
+          done
