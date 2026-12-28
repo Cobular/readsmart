@@ -20,8 +20,11 @@ public sealed class QueryText
     public IReadOnlyList<string> Phrases { get; }
     public IReadOnlyList<string> Words { get; }
 
-    private QueryText(string original, List<string> phrases, List<string> words)
+    private readonly List<string> _inOrder;
+
+    private QueryText(string original, List<string> phrases, List<string> words, List<string> inOrder)
     {
+        _inOrder = inOrder;
         Original = original;
         Phrases = phrases;
         Words = words;
@@ -45,10 +48,11 @@ public sealed class QueryText
             else loose.Append(parts[i]).Append(' ');
         }
 
-        var all = Tokens(loose.ToString()).Distinct().ToList();
+        var inOrder = Tokens(loose.ToString());
+        var all = inOrder.Distinct().ToList();
         var words = all.Where(w => !Stopwords.Contains(w)).ToList();
         // "The Who" is all stopwords, and still a search.
-        return new QueryText(query, phrases, words.Count == 0 && phrases.Count == 0 ? all : words);
+        return new QueryText(query, phrases, words.Count == 0 && phrases.Count == 0 ? all : words, inOrder);
     }
 
     /// <summary>Runs of letters and digits, as FTS5's tokenizer sees them. This also strips its syntax.</summary>
@@ -87,6 +91,12 @@ public sealed class QueryText
         // The first phrase again on the right makes the words optional while they still score.
         return words.Count == 0 ? required : $"({required}) AND ({phrases[0]} OR {string.Join(" OR ", words)})";
     }
+
+    /// <summary>
+    /// The whole query as one phrase, small words included, as if it had been quoted. Null when
+    /// it has quotes already or is a single word.
+    /// </summary>
+    public string? Exact() => Phrases.Count > 0 || _inOrder.Count < 2 ? null : $"\"{string.Join(' ', _inOrder)}\"";
 
     /// <summary>
     /// For the trigram index: each word's three-letter pieces, any of which may match. A typo

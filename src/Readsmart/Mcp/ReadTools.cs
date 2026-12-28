@@ -14,7 +14,7 @@ namespace Readsmart.Mcp;
 [McpServerToolType]
 public sealed partial class ReadTools(
     Caller caller, SearchService searcher, LibraryStore library, UserStore users, IndexStatus status,
-    TimeProvider clock, ReadsmartOptions options, ILogger<ReadTools> logger)
+    TimeProvider clock, ReadsmartOptions options, SearchLog searches, ILogger<ReadTools> logger)
 {
     private const string LocationsHelp = "Reader locations: new (the Inbox), later, shortlist, archive, feed; readwise for highlights from outside Reader, such as Kindle; library for everything but the Feed. Leave out to include all of them, Feed too.";
     private const string DateHelp = "A date (2026-07-01) or an age (7d, 2w, 3m, 1y).";
@@ -70,6 +70,7 @@ public sealed partial class ReadTools(
             request = request with { Offset = Offset(cursor, fingerprint) };
 
             var found = searcher.Search(user.Id, request);
+            searches.Record(user, "mcp", request, found);
             var state = status.For(user);
             var searched = Scope(state, filter, library.CountByLocation(user.Id, filter).Sum(l => l.Documents), found.SemanticSkipped);
             var full = Full(detail);

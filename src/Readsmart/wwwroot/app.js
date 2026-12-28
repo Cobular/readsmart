@@ -88,6 +88,35 @@
     }
   });
 
+  // Typing sends searches all the time, so only a slow one says anything, and then for how long.
+  const searching = $("#searching");
+  if (searching) {
+    const isSearch = (event) => event.detail.target?.id === "results";
+    let timer = null;
+    const stop = () => {
+      clearInterval(timer);
+      timer = null;
+      searching.textContent = "";
+      delete searching.dataset.seconds;
+      document.body.classList.remove("searching");
+    };
+    document.addEventListener("htmx:beforeRequest", (event) => {
+      if (!isSearch(event)) return;
+      stop();
+      const started = performance.now();
+      timer = setInterval(() => {
+        const seconds = Math.floor((performance.now() - started) / 1000);
+        if (!searching.textContent) searching.textContent = "Searching…";
+        // Drawn by the stylesheet, so a screen reader says "Searching" once and not every second.
+        if (seconds >= 2) searching.dataset.seconds = seconds;
+        document.body.classList.add("searching");
+      }, 300);
+      const mine = timer;
+      // A newer search replaces this one, and has its own timer by the time this ends.
+      event.detail.xhr.addEventListener("loadend", () => { if (timer === mine) stop(); });
+    });
+  }
+
   // Without this, a search with no signal leaves the last one's results looking current.
   const unreachable = $("#unreachable");
   if (unreachable) {

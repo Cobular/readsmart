@@ -84,6 +84,24 @@
     </section>
 
     <section>
+      <h2>Debug mode</h2>
+      <p>Logs each search you make, here or through Claude: the words, the time it took, and the IDs of the documents it found. Never their titles or text. Whoever runs this server can read the log.</p>
+      @if (Model.AlwaysLogged)
+      {
+        <p>This server is set to always log your searches.</p>
+      }
+      else if (Model.DebugUntil is { } until)
+      {
+        <p>On until @until.ToString("HH:mm 'UTC'"), or until the server restarts.</p>
+        <form method="post" asp-page-handler="Debug"><input type="hidden" name="on" value="false"><button class="button">Turn off</button></form>
+      }
+      else
+      {
+        <form method="post" asp-page-handler="Debug"><input type="hidden" name="on" value="true"><button class="button">Turn on for 1 hour</button></form>
+      }
+    </section>
+
+    <section>
       <h2>Disconnect</h2>
       <p>Deletes your token and your whole index from this server. Nothing changes in Readwise.</p>
       <form method="post" asp-page-handler="Disconnect" data-confirm="Delete your token and index from this server?"><button class="button danger">Disconnect Readwise</button></form>

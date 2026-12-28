@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,9 @@ public sealed record SearchRequest
     public int Offset { get; init; }
     public int Limit { get; init; } = 8;
     public int Snippets { get; init; } = 3;
+
+    /// <summary>Overrides <see cref="SearchOptions.ExactBoost"/>, to compare the two.</summary>
+    public double? ExactBoost { get; init; }
 }
 
 /// <summary>Matches sit between <see cref="Snippet.Open"/> and <see cref="Snippet.Close"/>.</summary>
@@ -33,8 +37,10 @@ public sealed record Snippet(string Kind, string Text, int? Passage)
 
 public sealed record SearchHit(DocumentRow Document, string Match, double Score, IReadOnlyList<Snippet> Snippets);
 
+public readonly record struct SearchTiming(TimeSpan Total, TimeSpan Keyword, TimeSpan Semantic);
+
 public sealed record SearchResults(
-    IReadOnlyList<SearchHit> Hits, int Total, int? NextOffset, bool SemanticSkipped, IReadOnlyList<LocationCount> Elsewhere);
+    IReadOnlyList<SearchHit> Hits, int Total, int? NextOffset, bool SemanticSkipped, IReadOnlyList<LocationCount> Elsewhere, SearchTiming Timing);
 
 /// <summary>
 /// The one search, used by the MCP tools and the search page alike: BM25 and embeddings,
@@ -65,6 +71,7 @@ public sealed class SearchService(Database db, LibraryStore library, VectorIndex
 
     public SearchResults Search(string userId, SearchRequest request)
     {
+        var started = Stopwatch.GetTimestamp();
         var results = Run(userId, request);
         if (results.Total > 0 || request.Filter.IsEmpty) return results;
 
@@ -73,18 +80,22 @@ public sealed class SearchService(Database db, LibraryStore library, VectorIndex
         return results with
         {
             Elsewhere = [.. elsewhere.Hits.GroupBy(h => h.Document.Location).Select(g => new LocationCount(g.Key, g.Count())).OrderByDescending(l => l.Documents)],
+            Timing = results.Timing with { Total = Stopwatch.GetElapsedTime(started) },
         };
     }
 
     private SearchResults Run(string userId, SearchRequest request)
     {
+        var started = Stopwatch.GetTimestamp();
         var query = QueryText.Parse(request.Query);
         var semantic = request.Mode != SearchMode.Keyword && embedder.Available && request.Query.Trim().Length > 0;
         var candidates = new Dictionary<int, Candidate>();
 
         if (request.Mode != SearchMode.Semantic && !query.IsEmpty) AddLexical(userId, query, request, candidates);
+        var keywordDone = Stopwatch.GetTimestamp();
         // A quoted phrase is a demand for those words, which an embedding can't honour.
         if (semantic && (request.Mode == SearchMode.Semantic || query.Phrases.Count == 0)) AddSemantic(userId, request, candidates);
+        var semanticDone = Stopwatch.GetTimestamp();
 
         var documents = library.Documents(userId, candidates.Keys);
         foreach (var (rid, candidate) in candidates)
@@ -103,7 +114,8 @@ public sealed class SearchService(Database db, LibraryStore library, VectorIndex
             c.Value is { Keyword: true, Semantic: true } ? "both" : c.Value.Keyword ? "keyword" : "semantic",
             c.Value.Score, snippets.GetValueOrDefault(c.Key) ?? [])).ToList();
         var next = request.Offset + page.Count;
-        return new SearchResults(hits, ranked.Count, next < ranked.Count ? next : null, request.Mode != SearchMode.Keyword && !embedder.Available, []);
+        return new SearchResults(hits, ranked.Count, next < ranked.Count ? next : null, request.Mode != SearchMode.Keyword && !embedder.Available, [],
+            new SearchTiming(Stopwatch.GetElapsedTime(started), Stopwatch.GetElapsedTime(started, keywordDone), Stopwatch.GetElapsedTime(keywordDone, semanticDone)));
     }
 
     private static double Reciprocal(int rank) => 1 / (RankConstant + rank + 1);
@@ -134,7 +146,28 @@ public sealed class SearchService(Database db, LibraryStore library, VectorIndex
             }
         }
 
+        if ((request.ExactBoost ?? options.Value.Search.ExactBoost) is > 0 and var boost && query.Exact() is { } exact)
+        {
+            AddExact(Lexical(userId, exact, request), boost, candidates);
+        }
+
         if (query.Phrases.Count == 0 && (request.Kinds & PassageKinds.Meta) != 0) AddPartialNames(userId, query, request, candidates);
+    }
+
+    /// <summary>
+    /// A third list to fuse: documents that hold the query word for word. BM25 can't see order,
+    /// so a remembered line made of common words drowns without it.
+    /// </summary>
+    private static void AddExact(Dictionary<int, Candidate> found, double boost, Dictionary<int, Candidate> candidates)
+    {
+        var rank = 0;
+        foreach (var (rid, match) in found.OrderByDescending(m => m.Value.Lexical).ThenByDescending(m => m.Key))
+        {
+            var candidate = Get(candidates, rid);
+            candidate.Keyword = true;
+            candidate.Score += boost * Reciprocal(rank++);
+            foreach (var pid in match.Passages.Keys) candidate.Passages[pid] = candidate.Passages.GetValueOrDefault(pid) + Reciprocal(0);
+        }
     }
 
     private static void MergeInto(Dictionary<int, Candidate> found, Dictionary<int, Candidate> more)

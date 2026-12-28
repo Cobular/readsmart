@@ -14,6 +14,10 @@
     {
       <text>, tagged @Model.Tag</text>
     }
+    @if (Model.Took is { } took)
+    {
+      <span class="took">@took.TotalSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) s</span>
+    }
     <span class="fresh">@Model.State.Freshness</span>
   </p>
   @if (Model.Hits.Count > 0)

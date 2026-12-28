@@ -453,6 +453,22 @@ public sealed class LibraryStore(Database db, TimeProvider clock)
         c.Query($"SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM passages p WHERE p.user_id = u.id AND p.embedded = 0{EmbeddedKinds(fullText)}) ORDER BY u.id",
             r => r.GetString(0)));
 
+    /// <summary>
+    /// Titles and highlights spread evenly across a library, for making up searches whose
+    /// answers are known. The same library always gives the same ones.
+    /// </summary>
+    public (List<(string Id, string Text)> Titles, List<(string Id, string Text)> Highlights) Sample(string userId, int count) => db.Read(c =>
+    {
+        List<(string, string)> Pick(string rows)
+        {
+            var all = c.Query(rows, r => (r.GetString(0), r.GetString(1)), ("$u", userId));
+            return [.. Enumerable.Range(0, Math.Min(count, all.Count)).Select(i => all[(int)((long)i * all.Count / Math.Min(count, all.Count))])];
+        }
+
+        return (Pick("SELECT id, title FROM documents WHERE user_id = $u AND title <> '' ORDER BY rid"),
+            Pick("SELECT d.id, a.text FROM annotations a JOIN documents d ON d.rid = a.rid WHERE a.user_id = $u AND a.kind = 'highlight' AND a.text <> '' ORDER BY a.id"));
+    });
+
     public PassageCounts CountPassages(string userId, bool fullText) => db.Read(c =>
         c.Query($"SELECT COALESCE(sum(p.embedded), 0), count(*) FROM passages p WHERE p.user_id = $u{EmbeddedKinds(fullText)}",
             r => new PassageCounts(r.GetInt32(0), r.GetInt32(1)), ("$u", userId)).Single());
