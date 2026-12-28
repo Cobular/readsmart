@@ -1,0 +1,18 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+TestResults/
+# Local data. The database holds what someone reads, and their Readwise token.
+/data/
+*.db
+*.db-shm
+*.db-wal
+# Fetched by scripts/fetch-model.sh.
+/models/
+# The eval set shows what a person reads. It never goes in this repo.
+/eval/
+eval*.json
+.env
+.DS_Store

@@ -1,0 +1,15 @@
+# Made up, for linting.
+publicUrl: https://readsmart.example.test
+existingSecret: readsmart
+auth:
+  issuer: https://auth.example.test/
+  metadataAddress: https://auth.example.test/application/o/claude/.well-known/openid-configuration
+  allowedGroups: [readers]
+  adminGroup: admins
+web:
+  authority: https://auth.example.test/application/o/readsmart/
+  clientId: readsmart-web
+discovery:
+  host: auth.example.test
+  jwksUri: https://auth.example.test/application/o/claude/jwks/
+  scopes: [readsmart, offline_access]

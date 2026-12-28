@@ -1,0 +1,62 @@
+@page
+@model IndexModel
+@{
+  ViewData["Title"] = Model.Results.IsSearch ? Model.Results.Query : null;
+  ViewData["Body"] = "library";
+  var results = Model.Results;
+  var counts = results.State.Locations.ToDictionary(l => l.Location, l => l.Documents);
+}
+<nav class="rail" aria-label="Filters">
+  <a class="brand" href="/"><img src="~/favicon.svg" alt="" width="20" height="20">Readsmart</a>
+  <ul>
+    @{ var places = new[] { "" }.Concat(Locations.Reader).Concat(counts.ContainsKey(Locations.Readwise) ? [Locations.Readwise] : []); }
+    @foreach (var place in places)
+    {
+      <li>
+        <a class="place" href="@results.Url(location: place)" data-location="@place" aria-current="@(results.Location == place ? "page" : null)">
+          <span>@(place.Length == 0 ? "All" : place == Locations.Readwise ? "Other highlights" : Locations.Label(place))</span>
+          <span class="count">@((place.Length == 0 ? results.State.Documents : counts.GetValueOrDefault(place)).ToString("N0"))</span>
+        </a>
+      </li>
+    }
+  </ul>
+  @if (Model.Tags.Count > 0)
+  {
+    <h2>Tags</h2>
+    <ul class="tags">
+      @foreach (var (tag, documents) in Model.Tags)
+      {
+        var on = string.Equals(tag, results.Tag, StringComparison.OrdinalIgnoreCase);
+        <li>
+          <a href="@results.Url(tag: on ? "" : tag)" aria-current="@(on ? "page" : null)"><span>@tag</span><span class="count">@documents.ToString("N0")</span></a>
+        </li>
+      }
+    </ul>
+  }
+  <a class="account" href="/settings"><span>Settings</span><span class="count">@Model.Name</span></a>
+</nav>
+
+<main>
+  <header>
+    <form role="search" action="/" method="get" hx-get="/" hx-target="#results" hx-swap="outerHTML" hx-replace-url="true"
+          hx-trigger="submit, input changed delay:250ms from:#q, search from:#q" hx-sync="this:replace">
+      <input type="search" id="q" name="q" value="@results.Query" placeholder="Search everything you've saved" autocomplete="off"
+             autocapitalize="off" spellcheck="false" maxlength="1000" aria-label="Search" aria-keyshortcuts="/" autofocus>
+      <kbd aria-hidden="true">/</kbd>
+      @if (results.Location.Length > 0)
+      {
+        <input type="hidden" name="location" value="@results.Location">
+      }
+      @if (results.Tag.Length > 0)
+      {
+        <input type="hidden" name="tag" value="@results.Tag">
+      }
+    </form>
+  </header>
+  <partial name="_Progress" model="results.State" />
+  <partial name="_Results" model="results" />
+</main>
+
+<aside id="panel" aria-label="Selected document" aria-live="polite">
+  <p class="hint">Select a result to see where it matched.</p>
+</aside>

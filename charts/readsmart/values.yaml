@@ -1,0 +1,71 @@
+image:
+  repository: ghcr.io/cobular/readsmart
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The public origin, with no trailing slash and no /mcp. Required.
+publicUrl: ""
+
+# A Secret with these keys. Required.
+#   Readsmart__TokenKey           32 random bytes, base64 (openssl rand -base64 32). Encrypts
+#                                 Readwise tokens. If it's lost, everyone saves theirs again.
+#   Readsmart__Web__ClientSecret  the search page's OIDC client secret
+existingSecret: ""
+
+# What an access token at /mcp has to satisfy.
+auth:
+  # Exactly as it appears in a token's `iss`. Required.
+  issuer: ""
+  # The full address of an OpenID configuration document with that issuer. Required.
+  metadataAddress: ""
+  # Client IDs to accept as the audience. Empty means the ones Claude and Claude Code publish.
+  audiences: []
+  scope: readsmart
+  # Checked on every request. Being in any one is enough. Required.
+  allowedGroups: []
+  # Can see who is connected and delete a person's data.
+  adminGroup: ""
+
+# The search page's own login.
+web:
+  authority: ""
+  clientId: ""
+
+# Serves the OAuth discovery file that authentik lacks, for this host only. Route
+# https://<host>/.well-known/oauth-authorization-server here. An empty host turns it off.
+discovery:
+  host: ""
+  jwksUri: ""
+  # Every scope that servers sharing the Claude client entries need.
+  scopes: []
+
+embedding:
+  # Background embedding uses this many threads. Keep the CPU limit above it, so a search
+  # has room while a backfill runs.
+  threads: 2
+  # false embeds titles, summaries and highlights only, for nodes too slow for full text.
+  fullText: true
+
+extraEnv: []
+
+# The database: accounts, tokens (encrypted), and an index that can be rebuilt from Readwise.
+persistence:
+  storageClass: ""
+  size: 10Gi
+
+service:
+  port: 8080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: "3"
+    memory: 2Gi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

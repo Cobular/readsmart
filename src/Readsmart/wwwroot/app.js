@@ -1,0 +1,94 @@
+"use strict";
+(() => {
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const rows = () => [...document.querySelectorAll("#rows .row")];
+  const current = () => $("#rows .row[aria-current]");
+
+  function select(row, { open = true, scroll = true } = {}) {
+    if (!row) return;
+    current()?.removeAttribute("aria-current");
+    row.setAttribute("aria-current", "true");
+    if (scroll) row.scrollIntoView({ block: "nearest" });
+    row.focus({ preventScroll: true });
+    if (open) {
+      document.body.classList.add("panel-open");
+      htmx.trigger(row, "open-panel");
+    }
+  }
+
+  function closePanel() {
+    document.body.classList.remove("panel-open");
+    current()?.focus({ preventScroll: true });
+  }
+
+  function step(by) {
+    const all = rows();
+    const at = all.indexOf(current());
+    select(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + by))]);
+  }
+
+  const visit = (url) => url && window.open(url, "_blank", "noopener,noreferrer");
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-close]")) return closePanel();
+    const row = event.target.closest("#rows .row");
+    if (row && !event.target.closest("a") && !String(getSelection())) select(row, { scroll: false });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    const search = $("#q");
+    if (!search) return;
+
+    if (event.target === search) {
+      // Straight from typing into the results.
+      if (event.key === "Escape" || event.key === "ArrowDown") {
+        event.preventDefault();
+        search.blur();
+        if (event.key === "ArrowDown") step(0);
+      }
+      // The box starts out focused, so the shortcut for reaching it shouldn't type a slash.
+      if (event.key === "/" && search.value === "") event.preventDefault();
+      return;
+    }
+
+    if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+    const onControl = event.target.closest("a, button");
+    switch (event.key) {
+      case "/": search.focus(); search.select(); break;
+      case "j": case "ArrowDown": step(1); break;
+      case "k": case "ArrowUp": step(-1); break;
+      case "Enter": if (onControl) return; visit(current()?.dataset.reader); break;
+      case "o": visit(current()?.dataset.original || current()?.dataset.reader); break;
+      case "Escape": closePanel(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+
+  // The filters were drawn for the first search. Point them at the current one.
+  document.addEventListener("htmx:afterSettle", (event) => {
+    if (event.target.id !== "results") return;
+    const query = $("#q").value.trim();
+    for (const link of document.querySelectorAll(".rail li a")) {
+      const url = new URL(link.href);
+      if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+      link.href = url;
+    }
+  });
+
+  // A thumbnail that won't load leaves the initial behind it. Errors don't bubble, so capture.
+  document.addEventListener("error", (event) => {
+    if (event.target instanceof HTMLImageElement && event.target.closest(".thumb")) event.target.remove();
+  }, true);
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !confirm(form.dataset.confirm)) return event.preventDefault();
+    if (form.method === "post") {
+      // After the browser has read the form, so the button's own value still goes along.
+      setTimeout(() => form.querySelectorAll("button").forEach((b) => { b.disabled = true; }));
+    }
+  });
+  addEventListener("pageshow", () => document.querySelectorAll("button:disabled").forEach((b) => { b.disabled = false; }));
+})();

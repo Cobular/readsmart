@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "readsmart.labels" . | nindent 4 }}
+spec:
+  # SQLite has one writer, so there is one pod, and the old one stops before the new one starts.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "readsmart.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "readsmart.selectorLabels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: readsmart
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: {{ required "existingSecret is required" .Values.existingSecret }}
+          env:
+            - name: Readsmart__PublicUrl
+              value: {{ required "publicUrl is required" .Values.publicUrl | quote }}
+            - name: Readsmart__Auth__Issuer
+              value: {{ required "auth.issuer is required" .Values.auth.issuer | quote }}
+            - name: Readsmart__Auth__MetadataAddress
+              value: {{ required "auth.metadataAddress is required" .Values.auth.metadataAddress | quote }}
+            - name: Readsmart__Auth__Scope
+              value: {{ .Values.auth.scope | quote }}
+            {{- range $i, $audience := .Values.auth.audiences }}
+            - name: Readsmart__Auth__Audiences__{{ $i }}
+              value: {{ $audience | quote }}
+            {{- end }}
+            {{- range $i, $group := required "auth.allowedGroups needs at least one group" .Values.auth.allowedGroups }}
+            - name: Readsmart__Auth__AllowedGroups__{{ $i }}
+              value: {{ $group | quote }}
+            {{- end }}
+            - name: Readsmart__Auth__AdminGroup
+              value: {{ .Values.auth.adminGroup | quote }}
+            - name: Readsmart__Web__Authority
+              value: {{ required "web.authority is required" .Values.web.authority | quote }}
+            - name: Readsmart__Web__ClientId
+              value: {{ required "web.clientId is required" .Values.web.clientId | quote }}
+            {{- if .Values.discovery.host }}
+            - name: Readsmart__Discovery__Host
+              value: {{ .Values.discovery.host | quote }}
+            - name: Readsmart__Discovery__JwksUri
+              value: {{ required "discovery.jwksUri is required with discovery.host" .Values.discovery.jwksUri | quote }}
+            {{- range $i, $scope := .Values.discovery.scopes }}
+            - name: Readsmart__Discovery__Scopes__{{ $i }}
+              value: {{ $scope | quote }}
+            {{- end }}
+            {{- end }}
+            - name: EMBED_THREADS
+              value: {{ .Values.embedding.threads | quote }}
+            - name: Readsmart__Embedding__FullText
+              value: {{ .Values.embedding.fullText | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # A schema change can take a while on a large library.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-data
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

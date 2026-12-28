@@ -1,0 +1,78 @@
+@page "/document/{id}"
+@model DocumentModel
+@{
+  Layout = null;
+  var d = Model.Document;
+}
+<article>
+  <button class="button close" type="button" data-close>Close</button>
+  <h2>@Display.Title(d)</h2>
+  <p class="info">
+    @foreach (var part in Display.Byline(d))
+    {
+      <span>@part</span>
+    }
+  </p>
+  <p class="actions">
+    <a class="button primary" href="@d.Url" target="_blank" rel="noopener noreferrer">@(d.Source == "reader" ? "Open in Reader" : "Open in Readwise")</a>
+    @if (d.SourceUrl is not null)
+    {
+      <a class="button" href="@d.SourceUrl" target="_blank" rel="noopener noreferrer">Open original</a>
+    }
+  </p>
+  <dl>
+    <dt>Location</dt><dd>@Locations.Label(d.Location)</dd>
+    @if (Display.Date(d.SavedAt) is { } saved)
+    {
+      <dt>Saved</dt><dd>@saved</dd>
+    }
+    <dt>Opened</dt><dd>@(Display.Date(d.LastOpenedAt) ?? "Never")</dd>
+    @if (d.ReadingProgress > 0)
+    {
+      <dt>Read</dt><dd>@Math.Round(d.ReadingProgress * 100)%</dd>
+    }
+    @if (d.Tags.Count > 0)
+    {
+      <dt>Tags</dt><dd>@string.Join(", ", d.Tags)</dd>
+    }
+  </dl>
+  @if (d.Notes.Length > 0)
+  {
+    <h3>Your note</h3>
+    <p class="note">@d.Notes</p>
+  }
+  @if (Model.Matches.Count > 0)
+  {
+    <h3>Matching passages</h3>
+    <ul class="passages">
+      @foreach (var match in Model.Matches)
+      {
+        <li>@Display.Marked(match)</li>
+      }
+    </ul>
+  }
+  @if (Model.Annotations.Count > 0)
+  {
+    <h3>Highlights and notes</h3>
+    <ul class="highlights">
+      @foreach (var a in Model.Annotations)
+      {
+        <li>
+          @if (a.Text.Length > 0)
+          {
+            <blockquote>@a.Text</blockquote>
+          }
+          @if (a.Note.Length > 0)
+          {
+            <p class="note">@a.Note</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (Model.Matches.Count == 0 && d.Summary.Length > 0)
+  {
+    <h3>Summary</h3>
+    <p>@d.Summary</p>
+  }
+</article>

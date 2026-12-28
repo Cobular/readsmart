@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "readsmart-dev", "runtimeExecutable": "dotnet", "runtimeArgs": ["run", "--project", "tools/Readsmart.DevHost"], "port": 5080 }
+  ]
+}

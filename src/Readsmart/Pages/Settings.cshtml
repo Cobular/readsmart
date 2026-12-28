@@ -1,0 +1,118 @@
+@page
+@model SettingsModel
+@{
+  ViewData["Title"] = "Settings";
+  ViewData["Body"] = "settings";
+  var connected = Model.Account.TokenState != TokenState.None;
+}
+<main>
+  <header>
+    @if (connected)
+    {
+      <a href="/">Back to search</a>
+    }
+    <h1>Settings</h1>
+    <form method="post" action="/signout">@Html.AntiForgeryToken()<span>@Model.Name</span><button class="button">Sign out</button></form>
+  </header>
+
+  @if (Model.Message is { } message)
+  {
+    <p class="notice" role="status">@message</p>
+  }
+
+  <section>
+    <h2>Readwise</h2>
+    @if (Model.Account.TokenState == TokenState.Rejected)
+    {
+      <p class="error">Readwise no longer accepts your token. Save a new one to start syncing again.</p>
+    }
+    else if (connected)
+    {
+      <p>Connected since @Model.Account.ConnectedAt?.ToString("MMMM d, yyyy"). To replace the token, save a new one.</p>
+    }
+    else
+    {
+      <p>Save your Readwise access token to import your library. It's stored encrypted, and only used to talk to Readwise for you.</p>
+    }
+    <form method="post" asp-page-handler="Connect" class="field">
+      <label for="token">Access token</label>
+      <input id="token" name="token" type="password" autocomplete="off" required aria-describedby="token-help" aria-invalid="@(Model.TokenError is null ? null : "true")">
+      <button class="button primary">@(connected ? "Replace token" : "Connect Readwise")</button>
+      @if (Model.TokenError is { } error)
+      {
+        <p class="error" role="alert">@error</p>
+      }
+      <p id="token-help" class="help">Get it from <a href="https://readwise.io/access_token" target="_blank" rel="noopener noreferrer">readwise.io/access_token</a>.</p>
+    </form>
+  </section>
+
+  @if (connected)
+  {
+    <section>
+      <h2>Index</h2>
+      <partial name="_Status" model="Model.State" />
+    </section>
+  }
+
+  <section>
+    <h2>Connect Claude</h2>
+    <p>In Claude, open Settings, then Connectors, and add a custom connector with this name and address. You'll sign in once and approve it.</p>
+    <dl>
+      <dt>Name</dt><dd><code>@Readsmart.Mcp.ServerText.Title</code></dd>
+      <dt>Address</dt><dd><code>@Model.McpUrl</code></dd>
+    </dl>
+    <p>In Claude Code, run this, then sign in from <code>/mcp</code>:</p>
+    <pre><code>claude mcp add --transport http @Readsmart.Mcp.ServerText.Name @Model.McpUrl</code></pre>
+  </section>
+
+  @if (connected)
+  {
+    <section>
+      <h2>Faster updates</h2>
+      <p>Changes arrive within about five minutes. For sooner, add this address as a <a href="https://readwise.io/webhook" target="_blank" rel="noopener noreferrer">webhook in Readwise</a>, with every Reader event selected.</p>
+      <dl>
+        <dt>Address</dt><dd><code>@Model.WebhookUrl</code></dd>
+        <dt>Last call</dt><dd>@(Model.Account.LastWebhookAt?.ToString("MMMM d, HH:mm 'UTC'") ?? "None yet")</dd>
+      </dl>
+      <form method="post" asp-page-handler="WebhookSecret" class="field">
+        <label for="secret">Webhook secret (optional)</label>
+        <input id="secret" name="secret" type="password" autocomplete="off" placeholder="@(Model.Account.HasWebhookSecret ? "Saved" : "")">
+        <button class="button">Save secret</button>
+        <p class="help">Readwise shows it once the webhook exists. With it saved, calls without it are refused.</p>
+      </form>
+      <form method="post" asp-page-handler="RotateWebhook"><button class="button">Make a new address</button></form>
+    </section>
+
+    <section>
+      <h2>Disconnect</h2>
+      <p>Deletes your token and your whole index from this server. Nothing changes in Readwise.</p>
+      <form method="post" asp-page-handler="Disconnect" data-confirm="Delete your token and index from this server?"><button class="button danger">Disconnect Readwise</button></form>
+    </section>
+  }
+
+  @if (Model.People.Count > 0)
+  {
+    <section>
+      <h2>People</h2>
+      <p>To remove someone, take them out of the access group in authentik first, then delete their data here.</p>
+      <table>
+        <thead><tr><th>Name</th><th>Documents</th><th>Readwise</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody>
+          @foreach (var (person, documents) in Model.People)
+          {
+            <tr>
+              <td>@(person.Name ?? "Signed in from Claude only")@(person.Id == Model.MyId ? " (you)" : "")</td>
+              <td>@documents.ToString("N0")</td>
+              <td>@(person.TokenState switch { TokenState.Ok => "Connected", TokenState.Rejected => "Token rejected", _ => "Not connected" })</td>
+              <td>
+                <form method="post" asp-page-handler="Remove" data-confirm="Delete everything stored for @(person.Name ?? "this account")?">
+                  <input type="hidden" name="userId" value="@person.Id"><button class="button danger">Delete data</button>
+                </form>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</main>

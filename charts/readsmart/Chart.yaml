@@ -1,0 +1,10 @@
+apiVersion: v2
+name: readsmart
+description: Full-text and semantic search over Readwise, for Claude and the browser
+type: application
+# The release workflow sets both.
+version: 0.0.0
+appVersion: "0.0.0"
+home: https://github.com/Cobular/readsmart
+sources:
+  - https://github.com/Cobular/readsmart

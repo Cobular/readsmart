@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151c23">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+  <title>@(ViewData["Title"] is string title ? $"{title} · Readsmart" : "Readsmart")</title>
+  <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="~/app.css" asp-append-version="true">
+  <script src="~/lib/htmx-2.0.11.min.js" defer></script>
+  <script src="~/app.js" asp-append-version="true" defer></script>
+</head>
+<body class="@ViewData["Body"]">
+@RenderBody()
+</body>
+</html>
