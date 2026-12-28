@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Readsmart.Data;
 using Readsmart.Fakes;
@@ -184,6 +185,34 @@ public sealed partial class PageTests : IAsyncLifetime
         Assert.Contains("signed out", await browser.PostAsync("/settings", "/signout", []));
         Assert.Equal(HttpStatusCode.Redirect, (await browser.App.GetAsync("/settings")).StatusCode);
     }
+
+    /// <summary>A phone fetches these without a session, so a login redirect would quietly break installing.</summary>
+    [Fact]
+    public async Task A_phone_can_install_it_without_signing_in()
+    {
+        var phone = _app.Client();
+        var denied = await phone.GetStringAsync("/denied");
+        Assert.Contains("rel=\"manifest\" href=\"/app.webmanifest\"", denied);
+        Assert.Contains("rel=\"apple-touch-icon\" href=\"/icons/apple-touch-icon.png\"", denied);
+
+        var response = await phone.GetAsync("/app.webmanifest");
+        Assert.Equal("application/manifest+json", response.Content.Headers.ContentType?.MediaType);
+        var manifest = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal("standalone", manifest["display"]!.GetValue<string>());
+        foreach (var icon in manifest["icons"]!.AsArray().Select(i => i!["src"]!.GetValue<string>()).Append("/icons/apple-touch-icon.png"))
+        {
+            Assert.Equal("image/png", (await phone.GetAsync(icon)).Content.Headers.ContentType?.MediaType);
+        }
+
+        // The worker won't install at all if one of the files it keeps is missing.
+        var worker = await phone.GetStringAsync("/sw.js");
+        var files = JsonNode.Parse(Files().Match(worker).Groups[1].Value)!.AsArray().Select(f => f!.GetValue<string>()).ToList();
+        Assert.Contains("/offline.html", files);
+        foreach (var file in files) Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(file)).StatusCode);
+    }
+
+    [GeneratedRegex(@"FILES = (\[.*?\]);")]
+    private static partial Regex Files();
 
     [GeneratedRegex("<li class=\"row\"")]
     private static partial Regex Row();

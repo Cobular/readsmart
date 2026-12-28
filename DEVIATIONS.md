@@ -35,6 +35,7 @@ Where the build differs from the spec, or goes past it. None of the spec's fixed
 
 - `delete_document` needs `confirm: true`.
 - `update_documents` can check an expected count, and changes at most 500 documents per call.
+- The search page installs on a phone. Its service worker keeps only an offline message, never documents or searches.
 - Tools refuse arguments they don't know, so a mistyped filter can't silently widen a change.
 
 ## Open
