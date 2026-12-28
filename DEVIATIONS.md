@@ -38,6 +38,10 @@ Where the build differs from the spec, or goes past it. None of the spec's fixed
 - The search page installs on a phone. Its service worker keeps only an offline message, never documents or searches.
 - Tools refuse arguments they don't know, so a mistyped filter can't silently widen a change.
 
+- Search logging, for the people a deployment names and for anyone who turns on debug mode, which lasts an hour. It records the words, the timing and document IDs, never titles or text. A proxy in front may log addresses, which include the search page's words, so turn that off for requests with a `q`.
+- The index loads before the server takes requests, so a restart takes a few seconds longer and the first search doesn't stall.
+- An exact-words boost, off until it's measured on a real library.
+
 ## Open
 
 - **Thumbnails** load from the publishers' own servers, as in Reader, without saying which page they're on. A publisher can still see that someone fetched its image. Proxying them would avoid that.

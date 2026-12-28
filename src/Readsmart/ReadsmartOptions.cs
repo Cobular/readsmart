@@ -23,6 +23,7 @@ public sealed class ReadsmartOptions
     public ReadwiseOptions Readwise { get; set; } = new();
     public SyncOptions Sync { get; set; } = new();
     public EmbeddingOptions Embedding { get; set; } = new();
+    public SearchOptions Search { get; set; } = new();
 
     public string DatabasePath => Path.Combine(DataDir, "readsmart.db");
     public string SettingsUrl => $"{PublicUrl}/settings";
@@ -142,6 +143,21 @@ public sealed class SyncOptions
     /// <summary>The hour (UTC) from which the nightly deletion sweep may start.</summary>
     public int SweepHourUtc { get; set; } = 10;
     public TimeSpan Tick { get; set; } = TimeSpan.FromSeconds(10);
+}
+
+public sealed class SearchOptions
+{
+    /// <summary>
+    /// People whose searches are always logged, by name or ID. Everyone else's are logged only
+    /// for the hour after they turn on debug mode.
+    /// </summary>
+    public List<string> AlwaysLog { get; set; } = [];
+
+    /// <summary>
+    /// How much more a document counts when it holds the query's words together and in order.
+    /// Zero is off. Measure with <c>eval --exact</c> before changing it.
+    /// </summary>
+    public double ExactBoost { get; set; }
 }
 
 public sealed class EmbeddingOptions

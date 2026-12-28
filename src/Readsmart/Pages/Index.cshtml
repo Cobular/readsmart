@@ -43,6 +43,7 @@
       <input type="search" id="q" name="q" value="@results.Query" placeholder="Search everything you've saved" autocomplete="off"
              autocapitalize="off" spellcheck="false" maxlength="1000" aria-label="Search" aria-keyshortcuts="/" autofocus>
       <kbd aria-hidden="true">/</kbd>
+      <span id="searching" role="status"></span>
       @if (results.Location.Length > 0)
       {
         <input type="hidden" name="location" value="@results.Location">

@@ -49,6 +49,8 @@ services.AddSingleton<VectorIndex>();
 services.AddSingleton<SearchService>();
 services.AddSingleton<IndexStatus>();
 services.AddSingleton<Evaluation>();
+services.AddSingleton<SearchLog>();
+services.AddSingleton<Warmup>();
 services.AddSingleton<SyncEngine>();
 services.AddSingleton<SyncWorker>();
 services.AddSingleton<EmbeddingWorker>();
@@ -105,6 +107,14 @@ services.Configure<ForwardedHeadersOptions>(forwarded =>
 
 var app = builder.Build();
 
+// Before anything opens the database. `eval` runs beside a server that has done this.
+if (args is not ["eval", ..])
+{
+    var reading = System.Diagnostics.Stopwatch.StartNew();
+    var bytes = Database.ReadAhead(options.DatabasePath);
+    app.Logger.LogInformation("Read {Megabytes:0} MB of index in {Seconds:0.0} s", bytes / 1e6, reading.Elapsed.TotalSeconds);
+}
+
 // Open the database now: a bad volume or a newer schema should stop the rollout.
 app.Services.GetRequiredService<Database>();
 app.Services.GetRequiredService<VectorIndex>();
@@ -112,9 +122,16 @@ app.Services.GetRequiredService<VectorIndex>();
 // `eval < questions.json`, beside the running server: it only reads.
 if (args is ["eval", ..])
 {
-    var user = args is [_, "--user", var name] ? name : null;
-    return app.Services.GetRequiredService<Evaluation>().Run(Console.In, Console.Out, user);
+    if (Evaluation.Settings.Parse(args[1..]) is not { } settings)
+    {
+        Console.Error.WriteLine("Usage: eval [--user NAME] [--exact BOOST] [--sample COUNT] < questions.json");
+        return 2;
+    }
+
+    return app.Services.GetRequiredService<Evaluation>().Run(Console.In, Console.Out, settings);
 }
+
+await app.Services.GetRequiredService<Warmup>().RunAsync();
 
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeaders>();

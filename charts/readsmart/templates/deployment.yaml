@@ -83,10 +83,16 @@ spec:
               value: {{ .Values.embedding.threads | quote }}
             - name: Readsmart__Embedding__FullText
               value: {{ .Values.embedding.fullText | quote }}
+            {{- range $i, $person := .Values.search.alwaysLog }}
+            - name: Readsmart__Search__AlwaysLog__{{ $i }}
+              value: {{ $person | quote }}
+            {{- end }}
+            - name: Readsmart__Search__ExactBoost
+              value: {{ .Values.search.exactBoost | quote }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          # A schema change can take a while on a large library.
+          # A schema change can take a while on a large library, and so can loading the index.
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 2
