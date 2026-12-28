@@ -38,10 +38,19 @@
     select(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + by))]);
   }
 
+  // Ready for the next search. The filters stay, and the list follows as it does for typing.
+  function clearSearch() {
+    const search = $("#q");
+    search.value = "";
+    search.focus();
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   const visit = (url) => url && window.open(url, "_blank", "noopener,noreferrer");
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) return closePanel();
+    if (event.target.closest(".clear")) return clearSearch();
     const row = event.target.closest("#rows .row");
     if (row && !event.target.closest("a") && !String(getSelection())) select(row, { scroll: false });
   });
@@ -52,8 +61,11 @@
     if (!search) return;
 
     if (event.target === search) {
-      // Straight from typing into the results.
-      if (event.key === "Escape" || event.key === "ArrowDown") {
+      // Escape empties the box first, then leaves it. Down goes straight from typing into the results.
+      if (event.key === "Escape" && search.value !== "") {
+        event.preventDefault();
+        clearSearch();
+      } else if (event.key === "Escape" || event.key === "ArrowDown") {
         event.preventDefault();
         search.blur();
         if (event.key === "ArrowDown") step(0);

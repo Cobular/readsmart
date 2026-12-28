@@ -70,11 +70,16 @@ input::placeholder { color: var(--text-3); }
 [role=search] input { width: 100%; height: 36px; padding-right: 36px; }
 [role=search] kbd { position: absolute; right: 9px; top: 8px; width: 20px; text-align: center; font: 12px/20px ui-monospace, Menlo, monospace; color: var(--text-2); background: var(--button); border-radius: 4px; pointer-events: none; }
 [role=search] input:focus + kbd, [role=search] input:not(:placeholder-shown) + kbd { display: none; }
+/* Our own clear button, since not every browser draws one. */
+[role=search] input::-webkit-search-cancel-button { display: none; }
+.clear { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
+.clear:hover { background: var(--button); color: var(--text); }
+[role=search] input:placeholder-shown ~ .clear { display: none; }
 .scope { padding: 14px 32px 4px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .fresh::before, .took::before { content: " · "; }
 #results { transition: opacity .15s; }
 .searching #results { opacity: .45; }
-#searching { position: absolute; right: 10px; top: 6px; font-size: 12px; color: var(--text-2); background: var(--bg); padding-left: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
+#searching { position: absolute; right: 36px; top: 8px; font-size: 12px; color: var(--text-2); background: var(--bg); padding-left: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
 #searching:empty { display: none; }
 #searching[data-seconds]::after { content: " " attr(data-seconds) " s" / ""; }
 #results { transition: opacity .12s; }
@@ -164,7 +169,10 @@ td:last-child { text-align: right; padding-right: 0; }
   .account .count { display: none; }
   .library main header { padding: 0 16px; height: 57px; }
   [role=search] input, .settings input { font-size: 16px; height: 40px; }
+  [role=search] input { padding-right: 40px; }
   [role=search] kbd { display: none; }
+  .clear { right: 0; top: 0; width: 40px; height: 40px; }
+  #searching { right: 40px; top: 10px; }
   .notice, .scope { padding-left: 16px; padding-right: 16px; }
   .row { grid-template-columns: 48px minmax(0, 1fr); gap: 0 12px; padding: 14px 16px 14px 13px; }
   .thumb { width: 48px; height: 48px; }
