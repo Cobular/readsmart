@@ -17,6 +17,9 @@ RUN /fetch-model.sh /model
 # No shell and no package manager. ONNX Runtime needs libstdc++, which this has.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled
 ARG APP_VERSION=dev
+# ONNX Runtime reports usage to Microsoft unless this is set before it loads. Setting it
+# from C# is too late: native code doesn't see .NET's changes to the environment.
+ENV ORT_DISABLE_TELEMETRY=1
 ENV APP_VERSION=$APP_VERSION \
     ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_EnableDiagnostics=0 \

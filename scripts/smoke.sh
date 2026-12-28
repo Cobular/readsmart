@@ -40,6 +40,10 @@ curl -sf "localhost:$port/app.css" >/dev/null || fail "static files are missing"
 logs=$(docker logs "$name" 2>&1)
 grep -q 'Embedding with bge-small-en-v1.5' <<<"$logs" || fail "the embedding model didn't load"
 
+# With telemetry on, ONNX Runtime complains here that it can't save a device ID to the
+# read-only disk.
+if grep -qi 'telemetry' <<<"$logs"; then fail "ONNX Runtime's telemetry is on"; fi
+
 # The logs must not hold what people search for, or a webhook's address.
 curl -s -o /dev/null "localhost:$port/?q=private-words"
 curl -s -o /dev/null -X POST "localhost:$port/webhooks/$(printf 'k%.0s' {1..48})" -d '{}'
