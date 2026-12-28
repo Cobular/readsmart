@@ -12,11 +12,22 @@
     row.focus({ preventScroll: true });
     if (open) {
       document.body.classList.add("panel-open");
+      catchBack();
       htmx.trigger(row, "open-panel");
     }
   }
 
+  // On a phone the panel covers the list, so Android's back should close it and not the app.
+  let back = null;
+  function catchBack() {
+    if (back || !("CloseWatcher" in window) || !matchMedia("(max-width: 1180px)").matches) return;
+    back = new CloseWatcher();
+    back.onclose = () => { back = null; closePanel(); };
+  }
+
   function closePanel() {
+    back?.destroy();
+    back = null;
     document.body.classList.remove("panel-open");
     current()?.focus({ preventScroll: true });
   }
@@ -77,6 +88,13 @@
     }
   });
 
+  // Without this, a search with no signal leaves the last one's results looking current.
+  const unreachable = $("#unreachable");
+  if (unreachable) {
+    document.addEventListener("htmx:sendError", () => { unreachable.hidden = false; });
+    document.addEventListener("htmx:afterOnLoad", () => { unreachable.hidden = true; });
+  }
+
   // A thumbnail that won't load leaves the initial behind it. Errors don't bubble, so capture.
   document.addEventListener("error", (event) => {
     if (event.target instanceof HTMLImageElement && event.target.closest(".thumb")) event.target.remove();
@@ -91,4 +109,7 @@
     }
   });
   addEventListener("pageshow", () => document.querySelectorAll("button:disabled").forEach((b) => { b.disabled = false; }));
+
+  // Only for the offline page. Everything else works without it.
+  navigator.serviceWorker?.register("/sw.js").catch(() => {});
 })();

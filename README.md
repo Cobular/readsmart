@@ -13,6 +13,8 @@ It's built for a few people sharing one server. Sign-in is [authentik](https://g
    claude mcp add --transport http readwise-search-mcp https://<your host>/mcp
    ```
 
+3. On a phone, add the search page to your home screen: **Share → Add to Home Screen** in Safari on iOS, or **⋮ → Add to Home screen** in Chrome on Android. It opens like an app, and it needs a connection to search.
+
 | Tool | What it does |
 | --- | --- |
 | `search` | Finds documents by keyword, meaning or both, with filters |
