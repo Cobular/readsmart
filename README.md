@@ -30,7 +30,7 @@ It's built for a few people sharing one server. Sign-in is [authentik](https://g
 
 One ASP.NET Core process and one SQLite file. A sync loop copies each person's library from Readwise every five minutes, and webhooks can bring that forward. Text goes into two FTS5 indexes. A small embedding model ([bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)) runs in the same process on the CPU, so no document or query goes to an outside search or embedding service. Results from both are merged by rank.
 
-Every request to `/mcp` needs an authentik token with the right signature, issuer, audience, scope and group. Readwise tokens are encrypted in the database. Logs never hold document text or titles. They hold a person's searches only if the deployment names that person in `search.alwaysLog`, or for an hour after they turn on debug mode in settings.
+Every request to `/mcp` needs an authentik token with the right signature, issuer, audience, scope and group. Readwise tokens are encrypted in the database. Logs never hold document text or titles. They hold a person's searches only if the deployment names that person in `search.alwaysLog`, or for an hour after they turn on debug mode in settings. The search page keeps your last 50 searches in your browser, not on the server, until you clear them or sign out.
 
 ## Deploy it
 

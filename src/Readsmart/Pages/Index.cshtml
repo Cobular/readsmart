@@ -55,6 +55,19 @@
       {
         <input type="hidden" name="tag" value="@results.Tag">
       }
+      <div id="recent" role="group" aria-labelledby="recent-title" data-user="@Model.UserId" hidden>
+        <h2 id="recent-title">Recent searches</h2>
+        <button type="button" class="forget-all">Clear history</button>
+        <ul></ul>
+        <template>
+          <li>
+            <button type="button" class="again"></button>
+            <button type="button" class="forget" title="Remove from history">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+            </button>
+          </li>
+        </template>
+      </div>
     </form>
   </header>
   <p id="unreachable" class="notice" role="alert" hidden>Can't reach Readsmart. Check your connection, then search again.</p>

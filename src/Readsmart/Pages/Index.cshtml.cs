@@ -39,6 +39,7 @@ public sealed class IndexModel(PageUser me, SearchService search, LibraryStore l
     public ResultList Results { get; private set; } = null!;
     public IReadOnlyList<(string Tag, int Documents)> Tags { get; private set; } = [];
     public string Name => me.Name;
+    public string UserId => me.Id;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {

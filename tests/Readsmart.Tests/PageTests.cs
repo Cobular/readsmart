@@ -97,6 +97,16 @@ public sealed partial class PageTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, browser.Status);
     }
 
+    /// <summary>The browser keeps past searches, and only shows them to whoever the page says is signed in.</summary>
+    [Fact]
+    public async Task The_page_says_whose_search_history_to_show()
+    {
+        _app.Fakes.Readwise.Libraries["ben-token"] = new FakeLibrary();
+        await _app.ConnectAsync("ben", "ben-token");
+        Assert.Contains("data-user=\"ada\"", await (await ConnectedAsync()).GetAsync("/"));
+        Assert.Contains("data-user=\"ben\"", await (await _app.SignInAsync("ben")).GetAsync("/"));
+    }
+
     [Fact]
     public async Task Documents_cant_inject_markup()
     {
