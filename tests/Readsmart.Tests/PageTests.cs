@@ -120,6 +120,35 @@ public sealed partial class PageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_document_can_be_shared_with_or_without_annotations()
+    {
+        _app.Library.Add(new FakeItem { Id = "01marked", Title = "Tides & \"time\"", Author = "N. Hall", SourceUrl = "https://tides.example/a?b=1&c=2", Notes = "Send to Jo" });
+        _app.Library.Add(new FakeItem { Id = "01marked-a", ParentId = "01marked", Category = "highlight", Location = null, Content = "Brass wheels.\n\nOne for each pull.", Notes = "The best bit", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-2), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-2) });
+        _app.Library.Add(new FakeItem { Id = "01marked-b", ParentId = "01marked", Category = "highlight", Location = null, Content = "Years ahead.", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-1) });
+        _app.Library.Add(new FakeItem { Id = "01plain", Title = "Plain", SourceUrl = "https://plain.example/" });
+        _app.Library.Add(new FakeItem { Id = "01letter", Title = "A letter", SourceUrl = "mailto:someone@letters.example", Notes = "Keep" });
+        var browser = await ConnectedAsync();
+
+        var (url, text) = Shared(await browser.GetAsync("/document/01marked"));
+        Assert.Equal("https://tides.example/a?b=1&c=2", url);
+        Assert.Equal(
+            "Tides & \"time\"\nN. Hall\nhttps://tides.example/a?b=1&c=2\n\n"
+            + "Send to Jo\n\n"
+            + "> Brass wheels.\n> \n> One for each pull.\n\nThe best bit\n\n"
+            + "> Years ahead.", text);
+
+        Assert.Equal(("https://plain.example/", null), Shared(await browser.GetAsync("/document/01plain")));
+        // Nothing anyone else could open, so there's no link to share, but the note still can be.
+        Assert.Equal((null, "A letter\n\nKeep"), Shared(await browser.GetAsync("/document/01letter")));
+
+        static (string? Url, string? Text) Shared(string page)
+        {
+            var buttons = ShareButton().Matches(page).ToLookup(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
+            return (buttons["url"].SingleOrDefault(), buttons["text"].SingleOrDefault());
+        }
+    }
+
+    [Fact]
     public async Task Posts_without_the_form_token_are_refused()
     {
         var browser = await ConnectedAsync();
@@ -222,6 +251,9 @@ public sealed partial class PageTests : IAsyncLifetime
 
     [GeneratedRegex(@"FILES = (\[.*?\]);")]
     private static partial Regex Files();
+
+    [GeneratedRegex("<button [^>]*data-share [^>]*data-(url|text)=\"([^\"]*)\"")]
+    private static partial Regex ShareButton();
 
     [GeneratedRegex("<li class=\"row\"")]
     private static partial Regex Row();

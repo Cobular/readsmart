@@ -113,6 +113,8 @@ input::placeholder { color: var(--text-3); }
 #panel h3 { margin: 24px 0 8px; }
 #panel .hint { color: var(--text-3); padding-top: 72px; text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.shared { margin: -8px 0 16px; color: var(--text-2); }
+.shared:empty { display: none; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
 dt { color: var(--text-2); }
 dd { overflow-wrap: anywhere; }

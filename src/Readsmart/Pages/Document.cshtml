@@ -18,8 +18,14 @@
     @if (d.SourceUrl is not null)
     {
       <a class="button" href="@d.SourceUrl" target="_blank" rel="noopener noreferrer">Open original</a>
+      <button class="button" type="button" data-share data-title="@Display.Title(d)" data-url="@d.SourceUrl">Share original link</button>
+    }
+    @if (Display.Annotated(d, Model.Annotations) is { } annotated)
+    {
+      <button class="button" type="button" data-share data-title="@Display.Title(d)" data-text="@annotated">Share with annotations</button>
     }
   </p>
+  <p class="shared"></p>
   <dl>
     <dt>Location</dt><dd>@Locations.Label(d.Location)</dd>
     @if (Display.Date(d.SavedAt) is { } saved)

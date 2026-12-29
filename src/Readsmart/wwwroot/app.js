@@ -48,8 +48,31 @@
 
   const visit = (url) => url && window.open(url, "_blank", "noopener,noreferrer");
 
+  // A phone's share sheet goes straight to a person or an app. With a mouse, pasting is quicker.
+  async function share(button) {
+    const { title, url, text } = button.dataset;
+    const said = $(".shared", button.closest("article"));
+    said.textContent = "";
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try {
+        return await navigator.share(url ? { title, url } : { title, text });
+      } catch (error) {
+        // Closing the sheet is a choice. Anything else means it never opened, so copy instead.
+        if (error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url ?? text);
+      said.textContent = url ? "Copied the original link." : "Copied with your highlights and notes.";
+    } catch {
+      said.textContent = "Couldn't copy. Try again.";
+    }
+  }
+
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) return closePanel();
+    const sharing = event.target.closest("[data-share]");
+    if (sharing) return share(sharing);
     if (event.target.closest(".clear")) return clearSearch();
     const row = event.target.closest("#rows .row");
     if (row && !event.target.closest("a") && !String(getSelection())) select(row, { scroll: false });

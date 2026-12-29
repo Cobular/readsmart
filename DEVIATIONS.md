@@ -37,7 +37,7 @@ Where the build differs from the spec, or goes past it. None of the spec's fixed
 - `update_documents` can check an expected count, and changes at most 500 documents per call.
 - The search page installs on a phone. Its service worker keeps only an offline message, never documents or searches.
 - Tools refuse arguments they don't know, so a mistyped filter can't silently widen a change.
-
+- A document's panel shares its original link, or a message with that link and the person's highlights and notes. The message is text because Readwise's API has no documented way to turn on a document's public link. Someone would have to do that in Reader first, or the link wouldn't open for anyone else.
 - Search logging, for the people a deployment names and for anyone who turns on debug mode, which lasts an hour. It records the words, the timing and document IDs, never titles or text. A proxy in front may log addresses, which include the search page's words, so turn that off for requests with a `q`.
 - The index loads before the server takes requests, so a restart takes a few seconds longer and the first search doesn't stall.
 - An exact-words boost, off until it's measured on a real library.
