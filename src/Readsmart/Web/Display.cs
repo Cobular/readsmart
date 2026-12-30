@@ -35,13 +35,13 @@ public static class Display
     /// </summary>
     public static string? Annotated(DocumentRow d, IReadOnlyList<AnnotationRow> annotations)
     {
-        var marks = annotations.SelectMany(a => new[] { Quoted(a.Text), a.Note }).Prepend(d.Notes).Where(t => t.Length > 0).ToList();
+        var marks = annotations.SelectMany(a => new[] { a.Kind == "note" ? a.Text : Quoted(a.Text), a.Note }).Prepend(d.Notes).Where(t => t.Length > 0).ToList();
         if (marks.Count == 0) return null;
 
         var heading = string.Join('\n', new[] { Title(d), d.Author, d.SourceUrl }.Where(line => !string.IsNullOrEmpty(line)));
         return string.Join("\n\n", marks.Prepend(heading));
 
-        // Marks every line, so a highlight that spans paragraphs can't be taken for a note.
+        // Marks every line of a highlight, so the author's words and the person's own can't be confused.
         static string Quoted(string text) => text.Length == 0 ? "" : "> " + text.ReplaceLineEndings("\n> ");
     }
 

@@ -125,6 +125,7 @@ public sealed partial class PageTests : IAsyncLifetime
         _app.Library.Add(new FakeItem { Id = "01marked", Title = "Tides & \"time\"", Author = "N. Hall", SourceUrl = "https://tides.example/a?b=1&c=2", Notes = "Send to Jo" });
         _app.Library.Add(new FakeItem { Id = "01marked-a", ParentId = "01marked", Category = "highlight", Location = null, Content = "Brass wheels.\n\nOne for each pull.", Notes = "The best bit", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-2), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-2) });
         _app.Library.Add(new FakeItem { Id = "01marked-b", ParentId = "01marked", Category = "highlight", Location = null, Content = "Years ahead.", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-1) });
+        _app.Library.Add(new FakeItem { Id = "01marked-c", ParentId = "01marked", Category = "note", Location = null, Content = "My own words", UpdatedAt = DateTimeOffset.UtcNow, SavedAt = DateTimeOffset.UtcNow });
         _app.Library.Add(new FakeItem { Id = "01plain", Title = "Plain", SourceUrl = "https://plain.example/" });
         _app.Library.Add(new FakeItem { Id = "01letter", Title = "A letter", SourceUrl = "mailto:someone@letters.example", Notes = "Keep" });
         var browser = await ConnectedAsync();
@@ -135,7 +136,8 @@ public sealed partial class PageTests : IAsyncLifetime
             "Tides & \"time\"\nN. Hall\nhttps://tides.example/a?b=1&c=2\n\n"
             + "Send to Jo\n\n"
             + "> Brass wheels.\n> \n> One for each pull.\n\nThe best bit\n\n"
-            + "> Years ahead.", text);
+            + "> Years ahead.\n\n"
+            + "My own words", text);
 
         Assert.Equal(("https://plain.example/", null), Shared(await browser.GetAsync("/document/01plain")));
         // Nothing anyone else could open, so there's no link to share, but the note still can be.
