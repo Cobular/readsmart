@@ -40,6 +40,7 @@ Where the build differs from the spec, or goes past it. None of the spec's fixed
 
 - Search logging, for the people a deployment names and for anyone who turns on debug mode, which lasts an hour. It records the words, the timing and document IDs, never titles or text. A proxy in front may log addresses, which include the search page's words, so turn that off for requests with a `q`.
 - The index loads before the server takes requests, so a restart takes a few seconds longer and the first search doesn't stall.
+- Search history on the page, for the last 50 searches. It stays in the browser's local storage, shows only to the account that made it, and goes when they sign out. Searches made through Claude aren't in it.
 - An exact-words boost, off until it's measured on a real library.
 
 ## Open
