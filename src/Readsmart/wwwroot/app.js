@@ -48,31 +48,80 @@
 
   const visit = (url) => url && window.open(url, "_blank", "noopener,noreferrer");
 
+  // Kept while the panel shows the document, so sharing it and then downloading it asks once.
+  const markdown = new WeakMap();
+  function getMarkdown(article) {
+    if (!markdown.has(article)) {
+      const text = fetchMarkdown(article.dataset.markdown);
+      markdown.set(article, text);
+      text.catch(() => markdown.delete(article));
+    }
+    return markdown.get(article);
+  }
+
+  /** Every error's message is one to show. */
+  async function fetchMarkdown(url) {
+    // The header is htmx's, so a session that ran out gets an answer and not a redirect.
+    const response = await fetch(url, { headers: { "HX-Request": "true" } }).catch(() => null);
+    if (response?.ok) return response.text();
+    if (response?.status === 401) location.reload();
+    const explained = response?.headers.get("Content-Type")?.startsWith("text/plain");
+    throw new Error(explained ? await response.text() : "Couldn't get the document. Check your connection, then try again.");
+  }
+
+  // Takes a promise, because Safari only lets the click itself start a copy, not what comes later.
+  async function copy(text) {
+    const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+  }
+
   // A phone's share sheet goes straight to a person or an app. With a mouse, pasting is quicker.
-  async function share(button) {
-    const { title, url, text } = button.dataset;
-    const said = $(".shared", button.closest("article"));
-    said.textContent = "";
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+  async function share(button, say) {
+    const { title, url } = button.dataset;
+    const text = url ? Promise.resolve(url) : getMarkdown(button.closest("article"));
+    const sheet = navigator.share && matchMedia("(pointer: coarse)").matches;
+    let copied = sheet ? null : copy(text);
+    copied?.catch(() => {});
+
+    const value = await text;
+    if (sheet) {
+      // The sheet has to open soon after a tap. If fetching took too long, the next tap won't wait.
+      if (navigator.userActivation?.isActive === false) return say("Ready. Tap again to share.");
+      say("");
       try {
-        return await navigator.share(url ? { title, url } : { title, text });
+        return await navigator.share(url ? { title, url } : { title, text: value });
       } catch (error) {
         // Closing the sheet is a choice. Anything else means it never opened, so copy instead.
         if (error.name === "AbortError") return;
+        copied = copy(text);
       }
     }
-    try {
-      await navigator.clipboard.writeText(url ?? text);
-      said.textContent = url ? "Copied the original link." : "Copied with your highlights and notes.";
-    } catch {
-      said.textContent = "Couldn't copy. Try again.";
-    }
+    await copied.catch(() => { throw new Error("Couldn't copy. Try again."); });
+    say(url ? "Copied the original link." : "Copied as Markdown.");
+  }
+
+  async function download(button, say) {
+    const text = await getMarkdown(button.closest("article"));
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+    link.download = button.dataset.download;
+    link.click();
+    // Not straight away: some browsers read it only after asking where to save.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    say("Downloaded.");
+  }
+
+  async function run(action, button) {
+    const said = $(".shared", button.closest("article"));
+    const say = (words) => { said.textContent = words; };
+    say(button.dataset.url ? "" : "Getting the document…");
+    try { await action(button, say); } catch (error) { say(error.message); }
   }
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) return closePanel();
-    const sharing = event.target.closest("[data-share]");
-    if (sharing) return share(sharing);
+    const button = event.target.closest("[data-share], [data-download]");
+    if (button) return run("download" in button.dataset ? download : share, button);
     if (event.target.closest(".clear")) return clearSearch();
     const row = event.target.closest("#rows .row");
     if (row && !event.target.closest("a") && !String(getSelection())) select(row, { scroll: false });

@@ -28,23 +28,6 @@ public static class Display
         if (!string.IsNullOrEmpty(d.ReadingTime)) yield return d.ReadingTime;
     }
 
-    /// <summary>
-    /// A document as a message to someone else: its title and original link, then the notes and
-    /// highlights the panel shows. Null when there are none. It leaves out the Reader link, which
-    /// only opens for the person who saved the document.
-    /// </summary>
-    public static string? Annotated(DocumentRow d, IReadOnlyList<AnnotationRow> annotations)
-    {
-        var marks = annotations.SelectMany(a => new[] { a.Kind == "note" ? a.Text : Quoted(a.Text), a.Note }).Prepend(d.Notes).Where(t => t.Length > 0).ToList();
-        if (marks.Count == 0) return null;
-
-        var heading = string.Join('\n', new[] { Title(d), d.Author, d.SourceUrl }.Where(line => !string.IsNullOrEmpty(line)));
-        return string.Join("\n\n", marks.Prepend(heading));
-
-        // Marks every line of a highlight, so the author's words and the person's own can't be confused.
-        static string Quoted(string text) => text.Length == 0 ? "" : "> " + text.ReplaceLineEndings("\n> ");
-    }
-
     public static string Match(string match) => match switch { "both" => "Keyword + meaning", "semantic" => "Meaning", _ => "Keyword" };
 
     /// <summary>A width class. The CSP allows no inline styles, so widths come from the stylesheet in twentieths.</summary>

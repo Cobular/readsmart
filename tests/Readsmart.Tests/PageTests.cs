@@ -120,34 +120,93 @@ public sealed partial class PageTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_document_can_be_shared_with_or_without_annotations()
+    public async Task A_document_can_be_taken_away_as_Markdown()
     {
-        _app.Library.Add(new FakeItem { Id = "01marked", Title = "Tides & \"time\"", Author = "N. Hall", SourceUrl = "https://tides.example/a?b=1&c=2", Notes = "Send to Jo" });
-        _app.Library.Add(new FakeItem { Id = "01marked-a", ParentId = "01marked", Category = "highlight", Location = null, Content = "Brass wheels.\n\nOne for each pull.", Notes = "The best bit", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-2), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-2) });
-        _app.Library.Add(new FakeItem { Id = "01marked-b", ParentId = "01marked", Category = "highlight", Location = null, Content = "Years ahead.", UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), SavedAt = DateTimeOffset.UtcNow.AddMinutes(-1) });
-        _app.Library.Add(new FakeItem { Id = "01marked-c", ParentId = "01marked", Category = "note", Location = null, Content = "My own words", UpdatedAt = DateTimeOffset.UtcNow, SavedAt = DateTimeOffset.UtcNow });
-        _app.Library.Add(new FakeItem { Id = "01plain", Title = "Plain", SourceUrl = "https://plain.example/" });
-        _app.Library.Add(new FakeItem { Id = "01letter", Title = "A letter", SourceUrl = "mailto:someone@letters.example", Notes = "Keep" });
+        _app.Library.Add(new FakeItem
+        {
+            Id = "01tides",
+            Title = "Tides: a \"short\" history?",
+            Author = "N. Hall_",
+            SourceUrl = "https://tides.example/a_b?c=1&d=2",
+            Notes = "Private thought",
+            Html = """
+                <div><h1>Tides: a "short" history?</h1><p>Some <b>bold</b> and a <a href="https://moon.example/x_y">link</a>.</p>
+                <ul><li>Sun</li><li>Moon</li></ul><pre><code>high &lt; low</code></pre><p>1. Not a list</p>
+                <p><a href="javascript:alert(1)">Click</a><img src="data:image/png;base64,AAAA"></p><script>alert(2)</script></div>
+                """,
+        });
+        _app.Library.Add(new FakeItem { Id = "01tides-a", ParentId = "01tides", Category = "highlight", Location = null, Content = "Some bold", Notes = "Another private thought" });
+        _app.Library.Add(new FakeItem { Id = "01empty", Title = "Nothing in it", SourceUrl = "mailto:someone@letters.example" });
         var browser = await ConnectedAsync();
 
-        var (url, text) = Shared(await browser.GetAsync("/document/01marked"));
-        Assert.Equal("https://tides.example/a?b=1&c=2", url);
-        Assert.Equal(
-            "Tides & \"time\"\nN. Hall\nhttps://tides.example/a?b=1&c=2\n\n"
-            + "Send to Jo\n\n"
-            + "> Brass wheels.\n> \n> One for each pull.\n\nThe best bit\n\n"
-            + "> Years ahead.\n\n"
-            + "My own words", text);
+        var panel = WebUtility.HtmlDecode(await browser.GetAsync("/document/01tides"));
+        Assert.Contains("data-url=\"https://tides.example/a_b?c=1&d=2\"", panel);
+        Assert.Contains("data-download=\"Tides a short history.md\"", panel);
+        Assert.Contains("data-markdown=\"/document/01tides?handler=markdown\"", panel);
 
-        Assert.Equal(("https://plain.example/", null), Shared(await browser.GetAsync("/document/01plain")));
-        // Nothing anyone else could open, so there's no link to share, but the note still can be.
-        Assert.Equal((null, "A letter\n\nKeep"), Shared(await browser.GetAsync("/document/01letter")));
+        var response = await browser.App.GetAsync("/document/01tides?handler=markdown");
+        Assert.Equal("text/markdown", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("""
+            # Tides: a "short" history?
 
-        static (string? Url, string? Text) Shared(string page)
+            N. Hall\_ · <https://tides.example/a_b?c=1&d=2>
+
+            Some **bold** and a [link](https://moon.example/x_y).
+
+            - Sun
+            - Moon
+
+            ```
+            high < low
+            ```
+
+            1\. Not a list
+
+            Click
+
+            """.ReplaceLineEndings("\n"), await response.Content.ReadAsStringAsync());
+
+        // Nothing to link to and nothing to read, so no buttons that would only fail.
+        panel = await browser.GetAsync("/document/01empty");
+        Assert.DoesNotContain("data-share", panel);
+        Assert.DoesNotContain("data-download", panel);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.App.GetAsync("/document/01empty?handler=markdown")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.App.GetAsync("/document/none-such?handler=markdown")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Markdown_that_cant_be_fetched_says_why()
+    {
+        var browser = await ConnectedAsync();
+        var failures = _app.Fakes.Readwise.Failures;
+
+        async Task<(HttpStatusCode, string)> Fetch()
         {
-            var buttons = ShareButton().Matches(page).ToLookup(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
-            return (buttons["url"].SingleOrDefault(), buttons["text"].SingleOrDefault());
+            var response = await browser.App.GetAsync("/document/01doc03?handler=markdown");
+            Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync());
         }
+
+        failures.Enqueue(("/v3/list/", HttpStatusCode.BadGateway, 0));
+        Assert.Equal((HttpStatusCode.BadGateway, "Readwise couldn't be reached. Try again in a minute."), await Fetch());
+        failures.Enqueue(("/v3/list/", HttpStatusCode.TooManyRequests, 45));
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, "Readwise's rate limit was reached. Try again in 45 seconds."), await Fetch());
+
+        _app.Library.Items.TryRemove("01doc03", out _);
+        Assert.Equal(HttpStatusCode.NotFound, (await Fetch()).Item1);
+
+        failures.Enqueue(("/v3/list/", HttpStatusCode.Unauthorized, 0));
+        var (status, message) = await Fetch();
+        Assert.Equal(HttpStatusCode.BadGateway, status);
+        Assert.Contains("Save a new one in Settings", message);
+        Assert.Equal(TokenState.Rejected, _app.Users.Find("ada")!.TokenState);
+
+        // Someone else's session can't reach it, and a script without one gets an answer it can read.
+        var ben = await _app.SignInAsync("ben");
+        Assert.Equal(HttpStatusCode.NotFound, (await ben.App.GetAsync("/document/01doc04?handler=markdown")).StatusCode);
+        var signedOut = new HttpRequestMessage(HttpMethod.Get, "/document/01doc04?handler=markdown");
+        signedOut.Headers.Add("HX-Request", "true");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _app.Client().SendAsync(signedOut)).StatusCode);
     }
 
     [Fact]
@@ -253,9 +312,6 @@ public sealed partial class PageTests : IAsyncLifetime
 
     [GeneratedRegex(@"FILES = (\[.*?\]);")]
     private static partial Regex Files();
-
-    [GeneratedRegex("<button [^>]*data-share [^>]*data-(url|text)=\"([^\"]*)\"")]
-    private static partial Regex ShareButton();
 
     [GeneratedRegex("<li class=\"row\"")]
     private static partial Regex Row();

@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="Microsoft.ML.Tokenizers" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
+    <PackageReference Include="ReverseMarkdown" />
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 </Project>
