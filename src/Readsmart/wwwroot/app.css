@@ -75,6 +75,17 @@ input::placeholder { color: var(--text-3); }
 .clear { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
 .clear:hover { background: var(--button); color: var(--text); }
 [role=search] input:placeholder-shown ~ .clear { display: none; }
+#recent { position: absolute; inset: calc(100% + 4px) 0 auto; max-height: min(392px, 100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+#recent h2 { float: left; padding: 0 8px; font-size: 12px; line-height: 36px; color: var(--text-2); }
+#recent ul { clear: both; }
+#recent li { display: flex; border-radius: 4px; }
+#recent li:hover, #recent li:focus-within { background: var(--hover); }
+#recent button { border: 0; border-radius: 4px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+#recent button:hover { color: var(--text); }
+#recent button:focus-visible { outline-offset: -2px; }
+#recent .again { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#recent .forget { flex: none; width: 36px; display: grid; place-items: center; padding: 0; }
+#recent .forget-all { float: right; min-height: 36px; padding: 0 8px; font-size: 12px; }
 .scope { padding: 14px 32px 4px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .fresh::before, .took::before { content: " · "; }
 #results { transition: opacity .15s; }
@@ -175,6 +186,9 @@ td:last-child { text-align: right; padding-right: 0; }
   [role=search] kbd { display: none; }
   .clear { right: 0; top: 0; width: 40px; height: 40px; }
   #searching { right: 40px; top: 10px; }
+  #recent .again, #recent .forget-all { min-height: 44px; }
+  #recent .forget { width: 44px; }
+  #recent h2 { line-height: 44px; }
   .notice, .scope { padding-left: 16px; padding-right: 16px; }
   .row { grid-template-columns: 48px minmax(0, 1fr); gap: 0 12px; padding: 14px 16px 14px 13px; }
   .thumb { width: 48px; height: 48px; }

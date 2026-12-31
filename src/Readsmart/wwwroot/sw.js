@@ -1,6 +1,6 @@
 "use strict";
 // Shows a page of our own when there's no connection, since an installed app has no browser
-// around it to do that. Nothing anyone saved or searched for is ever kept on the phone.
+// around it to do that. It never keeps anything anyone saved or searched for.
 const CACHE = "offline-1";
 const FILES = ["/offline.html", "/app.css", "/favicon.svg"];
 
