@@ -4,7 +4,7 @@
   Layout = null;
   var d = Model.Document;
 }
-<article>
+<article data-markdown="/document/@Uri.EscapeDataString(d.Id)?handler=markdown">
   <button class="button close" type="button" data-close>Close</button>
   <h2>@Display.Title(d)</h2>
   <p class="info">
@@ -18,8 +18,15 @@
     @if (d.SourceUrl is not null)
     {
       <a class="button" href="@d.SourceUrl" target="_blank" rel="noopener noreferrer">Open original</a>
+      <button class="button" type="button" data-share data-title="@Display.Title(d)" data-url="@d.SourceUrl">Share original link</button>
+    }
+    @if (Model.HasText)
+    {
+      <button class="button" type="button" data-share data-title="@Display.Title(d)">Share Markdown</button>
+      <button class="button" type="button" data-download="@Markdown.FileName(d)">Download .md</button>
     }
   </p>
+  <p class="shared"></p>
   <dl>
     <dt>Location</dt><dd>@Locations.Label(d.Location)</dd>
     @if (Display.Date(d.SavedAt) is { } saved)

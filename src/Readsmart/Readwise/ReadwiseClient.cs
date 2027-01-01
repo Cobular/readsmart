@@ -78,6 +78,17 @@ public sealed class ReadwiseClient(HttpClient http, ReadwiseLimits limits, ILogg
         return (await SyncGetAsync<ReaderPage>(token, "list", 20, "api/v3/list/", query, ct)).Results.FirstOrDefault(r => r.Id == id);
     }
 
+    /// <summary>One document's HTML, for someone who is waiting on it. Null when Readwise has none.</summary>
+    public async Task<string?> HtmlAsync(string token, string id, CancellationToken ct)
+    {
+        using var response = await InteractiveAsync(token, "list", 20, () =>
+            Request(HttpMethod.Get, $"api/v3/list/?id={Uri.EscapeDataString(id)}&withHtmlContent=true", token), ct);
+        if (!response.IsSuccessStatusCode) throw Failure(response, "reading the document");
+
+        var page = await response.Content.ReadFromJsonAsync<ReaderPage>(ct);
+        return page?.Results.FirstOrDefault(r => r.Id == id) is { } item && (item.HtmlContent ?? item.Content) is { Length: > 0 } html ? html : null;
+    }
+
     public Task<ExportPage> ExportAsync(string token, string? pageCursor, string? updatedAfter, CancellationToken ct)
     {
         var query = new List<string>();
